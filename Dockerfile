@@ -20,6 +20,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=build /app/dist/server.js ./dist/server.js
+COPY --from=build /app/dist/seed.js ./dist/seed.js
 COPY --from=build /app/src/db/migrations ./src/db/migrations
 
 EXPOSE 3000

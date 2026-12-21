@@ -61,6 +61,11 @@ docker run --rm \
   --env PORT=3000 \
   "$APP_IMAGE" npm run db:migrate
 
+docker run --rm \
+  --network "$production_network" \
+  --env-file "$env_file" \
+  "$APP_IMAGE" node dist/seed.js
+
 previous_image=""
 if docker container inspect "$container_name" >/dev/null 2>&1; then
   previous_image="$(docker inspect --format '{{.Config.Image}}' "$container_name")"

@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { pool } from "../shared/database/pool";
-import { createHash } from "crypto";
+import { hashPassword } from "../modules/auth/password";
 
 interface AdminUser {
   name: string;
@@ -33,31 +33,45 @@ const ADMIN_USERS: AdminUser[] = [
 
 async function seed() {
   try {
-    console.log("🌱 Seeding database with admin users...");
+    const configuredEmail = process.env.SEED_ADMIN_EMAIL?.trim();
+    const configuredPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+    const configuredName = process.env.SEED_ADMIN_NAME?.trim();
 
-    // Clear existing users
-    await pool.query("DELETE FROM users");
-
-    // Insert admin users
-    for (const admin of ADMIN_USERS) {
-      const passwordHash = createHash("sha256")
-        .update(admin.password)
-        .digest("hex");
-
-      await pool.query(
-        "INSERT INTO users (email, name, password_hash, role) VALUES ($1, $2, $3, $4)",
-        [admin.email, admin.name, passwordHash, "admin"],
-      );
-
-      console.log(`✅ Created admin: ${admin.email}`);
+    let admins = ADMIN_USERS;
+    if (configuredEmail || configuredPassword) {
+      if (!configuredEmail || !configuredPassword) {
+        throw new Error("SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD must both be configured");
+      }
+      if (configuredPassword.length < 12) {
+        throw new Error("SEED_ADMIN_PASSWORD must contain at least 12 characters");
+      }
+      admins = [{
+        name: configuredName || "Administrator",
+        email: configuredEmail,
+        password: configuredPassword,
+      }];
+    } else if (process.env.NODE_ENV === "production") {
+      console.log("No initial administrator configured; skipping seed.");
+      await pool.end();
+      return;
     }
 
-    console.log("\n✅ Seeding completed successfully!\n");
-    console.log("📝 Default Admin Credentials:");
-    ADMIN_USERS.forEach((admin) => {
-      console.log(`   Email: ${admin.email}`);
-      console.log(`   Password: ${admin.password}\n`);
-    });
+    for (const admin of admins) {
+      const passwordHash = await hashPassword(admin.password);
+      const result = await pool.query(
+        `INSERT INTO users (email, name, password_hash, role)
+         VALUES ($1, $2, $3, 'admin')
+         ON CONFLICT (email) DO NOTHING`,
+        [admin.email, admin.name, passwordHash],
+      );
+      if (result.rowCount === 1) {
+        console.log(`Created admin: ${admin.email}`);
+      } else {
+        console.log(`Admin already exists; credentials unchanged: ${admin.email}`);
+      }
+    }
+
+    console.log("Seeding completed successfully.");
 
     await pool.end();
     process.exit(0);

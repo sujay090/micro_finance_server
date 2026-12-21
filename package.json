@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc && esbuild src/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.js",
+    "build": "tsc && esbuild src/server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/server.js && esbuild src/db/seed.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/seed.js",
     "start": "node dist/server.js",
     "db:migrate": "node-pg-migrate -m src/db/migrations up",
     "db:seed": "tsx src/db/seed.ts",
